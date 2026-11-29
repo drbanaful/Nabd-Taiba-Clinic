@@ -660,10 +660,12 @@ const SampleBadge = ({ lang, compact = false }) => (
 
 const ClinicLogo = ({ settings, lang }) => (
   <div className="flex items-center gap-3 select-none">
+    <Photo name="logo" alt="" className="w-11 h-11 rounded-xl object-contain shrink-0" fallback={
     <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#087F8C] to-[#123B50] flex items-center justify-center text-white shadow-md shadow-[#087F8C]/20 shrink-0 relative overflow-hidden">
       <HeartPulse className="w-6 h-6 text-white relative z-10" />
       <div className="absolute -bottom-2 -right-2 w-6 h-6 rounded-full bg-[#36A89B]/40" />
     </div>
+    } />
     <div className="leading-tight">
       <div className="font-bold text-base sm:text-lg text-[#123B50] tracking-tight">
         {lang === 'ar' ? settings.clinicNameAr : settings.clinicNameEn}
@@ -1077,9 +1079,11 @@ export default function App() {
               {/* Brand Column */}
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#087F8C] flex items-center justify-center text-white">
-                    <HeartPulse className="w-6 h-6" />
-                  </div>
+                  <Photo name="logo" alt="" className="w-10 h-10 rounded-xl object-contain bg-white p-1 shrink-0" fallback={
+                    <div className="w-10 h-10 rounded-xl bg-[#087F8C] flex items-center justify-center text-white">
+                      <HeartPulse className="w-6 h-6" />
+                    </div>
+                  } />
                   <div>
                     <div className="font-bold text-lg text-white">
                       {isRtl ? db.settings.clinicNameAr : db.settings.clinicNameEn}
@@ -1202,6 +1206,7 @@ export default function App() {
       {selectedServiceModal && (
         <ModalWrapper onClose={() => setSelectedServiceModal(null)} isRtl={isRtl}>
           <div className="space-y-5">
+            <Photo name={`services/${slugify(selectedServiceModal.titleEn)}`} className="w-full h-44 object-cover rounded-2xl mt-6" />
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <div className="w-12 h-12 rounded-2xl bg-[#087F8C]/10 text-[#087F8C] flex items-center justify-center shrink-0">
@@ -1277,9 +1282,7 @@ export default function App() {
             return (
               <div className="space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-4 border-b border-slate-100">
-                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#087F8C] to-[#123B50] text-white flex items-center justify-center shrink-0 shadow-md">
-                    <UserCheck className="w-8 h-8" />
-                  </div>
+                  <DoctorAvatar doc={doc} size="lg" />
                   <div className="space-y-1">
                     {doc.isSample && <SampleBadge lang={lang} compact />}
                     <h3 className="text-xl font-bold text-[#123B50]">
@@ -1351,6 +1354,7 @@ export default function App() {
       {selectedArticleModal && (
         <ModalWrapper onClose={() => setSelectedArticleModal(null)} isRtl={isRtl}>
           <article className="space-y-4">
+            <Photo name={`articles/${slugify(selectedArticleModal.titleEn)}`} className="w-full h-44 object-cover rounded-2xl mt-6" />
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#087F8C]/10 text-[#087F8C]">
                 {isRtl ? selectedArticleModal.categoryAr : selectedArticleModal.categoryEn}
@@ -1539,6 +1543,7 @@ function HomePage({
             {/* Hero Architectural Medical Card / Graphic */}
             <div className="lg:col-span-5">
               <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-[#123B50]/5 border border-slate-100 relative">
+                <Photo name="home-hero" className="w-full h-56 sm:h-64 object-cover rounded-2xl mb-5" />
                 <div className="rounded-2xl bg-gradient-to-br from-[#123B50] via-[#087F8C] to-[#36A89B] p-6 sm:p-8 text-white space-y-6">
                   <div className="flex items-center justify-between">
                     <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-xs flex items-center justify-center">
@@ -1650,6 +1655,7 @@ function HomePage({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-6 space-y-5">
+              <Photo name="home-about" className="w-full h-56 object-cover rounded-2xl" />
               <span className="text-xs font-bold uppercase tracking-wider text-[#087F8C]">
                 {t.sections.aboutSubtitle}
               </span>
@@ -1723,6 +1729,7 @@ function HomePage({
                 className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-[#087F8C]/40 transition flex flex-col justify-between"
               >
                 <div className="space-y-4">
+                  <Photo name={`services/${slugify(srv.titleEn)}`} className="w-full h-40 object-cover rounded-xl" />
                   <div className="flex items-start justify-between gap-2">
                     <div className="w-12 h-12 rounded-2xl bg-[#087F8C]/10 text-[#087F8C] flex items-center justify-center">
                       <ServiceIcon name={srv.icon} className="w-6 h-6" />
@@ -1784,9 +1791,7 @@ function HomePage({
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#087F8C] to-[#123B50] text-white flex items-center justify-center shadow-sm">
-                        <UserCheck className="w-7 h-7" />
-                      </div>
+                      <DoctorAvatar doc={doc} size="md" />
                       {doc.isSample && <SampleBadge lang={lang} compact />}
                     </div>
 
@@ -1873,6 +1878,7 @@ function HomePage({
                 className="rounded-2xl bg-[#F5F9FA] border border-slate-200/80 p-6 flex flex-col justify-between"
               >
                 <div className="space-y-4">
+                  <Photo name={`packages/${slugify(pkg.titleEn)}`} className="w-full h-40 object-cover rounded-xl" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="px-3 py-1 rounded-full bg-[#087F8C]/10 text-[#087F8C] text-xs font-semibold">
                       {isRtl ? 'باقة وقائية' : 'Preventive Panel'}
@@ -1949,11 +1955,14 @@ function HomePage({
         </div>
       </section>
 
+      <Gallery prefix="home-gallery" count={6} />
+
       {/* 9. CONTACT & LOCATION CARD */}
       <section className="pb-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-[#123B50] rounded-3xl p-8 sm:p-10 text-white grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-xl">
             <div className="lg:col-span-7 space-y-4">
+              <Photo name="home-location" className="w-full h-44 object-cover rounded-2xl" />
               <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-[#36A89B] text-xs font-semibold">
                 {t.badges.singleLocation}
               </span>
@@ -2006,6 +2015,7 @@ function HomePage({
 function AboutPage({ lang, isRtl, t, db, startBooking }) {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <Photo name="about-banner" className="w-full h-48 sm:h-64 object-cover rounded-3xl" />
       <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/80 shadow-sm space-y-6">
         <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#087F8C]/10 text-[#087F8C] text-xs font-semibold">
           <Building2 className="w-4 h-4" />
@@ -2083,6 +2093,7 @@ function AboutPage({ lang, isRtl, t, db, startBooking }) {
           {t.nav.bookNow}
         </button>
       </div>
+      <Gallery prefix="about" count={6} inner />
     </div>
   );
 }
@@ -2106,6 +2117,7 @@ function ServicesPage({ lang, isRtl, t, db, startBooking, setSelectedServiceModa
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+      <Photo name="services-banner" className="w-full h-48 sm:h-64 object-cover rounded-3xl" />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-[#123B50]">{t.sections.servicesTitle}</h1>
@@ -2132,6 +2144,7 @@ function ServicesPage({ lang, isRtl, t, db, startBooking, setSelectedServiceModa
               className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition flex flex-col justify-between"
             >
               <div className="space-y-4">
+                <Photo name={`services/${slugify(srv.titleEn)}`} className="w-full h-44 object-cover rounded-xl" />
                 <div className="flex items-start justify-between gap-2">
                   <div className="w-12 h-12 rounded-2xl bg-[#087F8C]/10 text-[#087F8C] flex items-center justify-center">
                     <ServiceIcon name={srv.icon} className="w-6 h-6" />
@@ -2192,6 +2205,7 @@ function DoctorsPage({ lang, isRtl, t, db, startBooking, setSelectedDoctorModal 
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+      <Photo name="doctors-banner" className="w-full h-48 sm:h-64 object-cover rounded-3xl" />
       <div>
         <h1 className="text-3xl font-bold text-[#123B50]">{t.sections.doctorsTitle}</h1>
         <p className="text-slate-600 mt-1">{t.sections.doctorsSubtitle}</p>
@@ -2234,9 +2248,7 @@ function DoctorsPage({ lang, isRtl, t, db, startBooking, setSelectedDoctorModal 
             >
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#087F8C] to-[#123B50] text-white flex items-center justify-center">
-                    <UserCheck className="w-7 h-7" />
-                  </div>
+                  <DoctorAvatar doc={doc} size="md" />
                   {doc.isSample && <SampleBadge lang={lang} compact />}
                 </div>
 
@@ -2399,6 +2411,7 @@ function BookingPage({ lang, isRtl, t, db, setDb, prefill, showToast, openLegalM
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+      <Photo name="booking-banner" className="w-full h-48 sm:h-64 object-cover rounded-3xl" />
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold text-[#123B50]">{t.booking.title}</h1>
         <p className="text-slate-600 text-sm sm:text-base">{t.booking.subtitle}</p>
@@ -2490,9 +2503,7 @@ function BookingPage({ lang, isRtl, t, db, setDb, prefill, showToast, openLegalM
                       : 'border-slate-200 hover:border-[#087F8C]/50'
                   }`}
                 >
-                  <div className="w-11 h-11 rounded-xl bg-[#123B50] text-white flex items-center justify-center shrink-0">
-                    <UserCheck className="w-5 h-5" />
-                  </div>
+                  <DoctorAvatar doc={doc} size="sm" />
                   <div className="space-y-1">
                     <div className="font-bold text-sm text-[#123B50]">
                       {isRtl ? doc.nameAr : doc.nameEn}
@@ -2826,6 +2837,7 @@ function BookingPage({ lang, isRtl, t, db, setDb, prefill, showToast, openLegalM
 function PackagesPage({ lang, isRtl, t, db, startBooking }) {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+      <Photo name="packages-banner" className="w-full h-48 sm:h-64 object-cover rounded-3xl" />
       <div>
         <h1 className="text-3xl font-bold text-[#123B50]">{t.sections.packagesTitle}</h1>
         <p className="text-slate-600 mt-1">{t.sections.packagesSubtitle}</p>
@@ -2838,6 +2850,7 @@ function PackagesPage({ lang, isRtl, t, db, startBooking }) {
             className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm flex flex-col justify-between"
           >
             <div className="space-y-4">
+              <Photo name={`packages/${slugify(pkg.titleEn)}`} className="w-full h-44 object-cover rounded-2xl" />
               <div className="flex items-center justify-between gap-2">
                 <span className="px-3 py-1 rounded-full bg-[#087F8C]/10 text-[#087F8C] text-xs font-semibold">
                   {isRtl ? 'باقة فحوصات' : 'Health Checkup'}
@@ -2902,6 +2915,7 @@ function BlogPage({ lang, isRtl, t, db, setSelectedArticleModal }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+      <Photo name="blog-banner" className="w-full h-48 sm:h-64 object-cover rounded-3xl" />
       <div>
         <h1 className="text-3xl font-bold text-[#123B50]">{t.nav.blog}</h1>
         <p className="text-slate-600 mt-1">
@@ -2918,6 +2932,7 @@ function BlogPage({ lang, isRtl, t, db, setSelectedArticleModal }) {
             className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-5"
           >
             <div className="space-y-3">
+              <Photo name={`articles/${slugify(art.titleEn)}`} className="w-full h-44 object-cover rounded-2xl" />
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-3 py-1 rounded-full bg-[#087F8C]/10 text-[#087F8C] text-xs font-semibold">
                   {isRtl ? art.categoryAr : art.categoryEn}
@@ -2996,6 +3011,7 @@ function ContactPage({ lang, isRtl, t, db, setDb, showToast, openLegalModal }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
+      <Photo name="contact-banner" className="w-full h-48 sm:h-64 object-cover rounded-3xl" />
       <div>
         <h1 className="text-3xl font-bold text-[#123B50]">{t.contact.title}</h1>
         <p className="text-slate-600 mt-1">{t.contact.subtitle}</p>
@@ -3005,6 +3021,7 @@ function ContactPage({ lang, isRtl, t, db, setDb, showToast, openLegalModal }) {
         {/* Left: Clinic Details & Google Maps Card */}
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm space-y-5">
+            <Photo name="contact-building" className="w-full h-44 object-cover rounded-2xl" />
             <div>
               <h2 className="text-xl font-bold text-[#123B50]">
                 {isRtl ? db.settings.clinicNameAr : db.settings.clinicNameEn}
@@ -3167,6 +3184,7 @@ function ContactPage({ lang, isRtl, t, db, setDb, showToast, openLegalModal }) {
           </form>
         </div>
       </div>
+      <Gallery prefix="contact-gallery" count={3} inner />
     </div>
   );
 }
@@ -3628,6 +3646,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                         {doc.isSample && <SampleBadge lang={lang} compact />}
                       </div>
                       <div className="text-xs text-slate-500">{isRtl ? doc.qualificationsAr : doc.qualificationsEn}</div>
+                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/doctors/{slugify(doc.nameEn)}.jpg</div>
                     </div>
                     <button
                       onClick={() => removeItem('doctors', doc.id, 'تم حذف سجل الطبيب', 'Doctor removed')}
@@ -3693,6 +3712,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                         {srv.isSample && <SampleBadge lang={lang} compact />}
                       </div>
                       <div className="text-xs text-slate-500">{isRtl ? srv.shortDescAr : srv.shortDescEn}</div>
+                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/services/{slugify(srv.titleEn)}.jpg</div>
                     </div>
                     <button
                       onClick={() => removeItem('services', srv.id, 'تم حذف الخدمة', 'Service removed')}
@@ -3753,6 +3773,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                       <div className="text-xs text-slate-500">
                         {pkg.priceSar ? `${pkg.priceSar} SAR` : (isRtl ? 'السعر غير محدد بعد' : 'Price not yet configured')}
                       </div>
+                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/packages/{slugify(pkg.titleEn)}.jpg</div>
                     </div>
                     <button
                       onClick={() => removeItem('packages', pkg.id, 'تم حذف الباقة', 'Package removed')}
@@ -3775,6 +3796,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                   <div>
                     <div className="font-bold text-sm text-[#123B50]">{isRtl ? art.titleAr : art.titleEn}</div>
                     <div className="text-xs text-slate-500">{art.date} • {isRtl ? art.reviewerAr : art.reviewerEn}</div>
+                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/articles/{slugify(art.titleEn)}.jpg</div>
                   </div>
                   <button
                     onClick={() => dbCall(supabase.from('articles').update({ published: !art.published }).eq('id', art.id), 'تم تحديث حالة النشر', 'Publication status toggled')}
@@ -4020,5 +4042,76 @@ function AdminNoAccess({ isRtl, email, onLogout }) {
         </button>
       </div>
     </div>
+  );
+}
+
+
+// ============================================================================
+// 15. PHOTOS (files live in public/images; see public/images/README.txt)
+// ============================================================================
+
+const slugify = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const PHOTO_EXTS = ['jpg', 'png', 'webp', 'jpeg'];
+
+// Shows /images/<name>.jpg (or .png, .webp, .jpeg). If no file exists,
+// it shows the fallback, or nothing, so a missing photo never leaves a gap.
+function Photo({ name, alt = '', className = '', fallback = null }) {
+  const [extIndex, setExtIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setExtIndex(0);
+    setLoaded(false);
+  }, [name]);
+
+  if (!name || extIndex >= PHOTO_EXTS.length) return fallback;
+
+  return (
+    <img
+      src={`/images/${name}.${PHOTO_EXTS[extIndex]}`}
+      alt={alt}
+      className={className}
+      style={loaded ? undefined : { position: 'absolute', width: 0, height: 0, opacity: 0 }}
+      onLoad={() => setLoaded(true)}
+      onError={() => setExtIndex((i) => i + 1)}
+    />
+  );
+}
+
+function Gallery({ prefix, count = 6, inner = false }) {
+  return (
+    <div
+      className={`${inner ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'} w-full my-8 grid grid-cols-2 sm:grid-cols-3 gap-3 empty:hidden`}
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <Photo
+          key={i}
+          name={`${prefix}-${i + 1}`}
+          className="w-full h-40 sm:h-52 object-cover rounded-2xl"
+        />
+      ))}
+    </div>
+  );
+}
+
+function DoctorAvatar({ doc, size = 'md' }) {
+  const dims = size === 'lg' ? 'w-20 h-20 rounded-2xl' : size === 'sm' ? 'w-11 h-11 rounded-xl' : 'w-14 h-14 rounded-2xl';
+  const icon = size === 'lg' ? 'w-9 h-9' : size === 'sm' ? 'w-5 h-5' : 'w-7 h-7';
+  return (
+    <Photo
+      name={`doctors/${slugify(doc.nameEn)}`}
+      alt={doc.nameEn}
+      className={`${dims} object-cover shrink-0`}
+      fallback={
+        <div className={`${dims} bg-gradient-to-br from-[#087F8C] to-[#123B50] text-white flex items-center justify-center shrink-0`}>
+          <UserCheck className={icon} />
+        </div>
+      }
+    />
   );
 }
