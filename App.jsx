@@ -834,10 +834,6 @@ export default function App() {
             )}
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-white/75">
-              <Building2 className="w-3.5 h-3.5 text-[#36A89B]" />
-              {t.badges.singleLocation}
-            </span>
             <button
               onClick={() => navigateTo('admin')}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition ${
@@ -1073,8 +1069,16 @@ export default function App() {
 
       {/* Footer (Hidden when inside full Admin CMS to maximize workspace, visible on all public pages) */}
       {activePage !== 'admin' && (
-        <footer className="bg-[#123B50] text-white pt-16 pb-8 mt-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <footer className="relative overflow-hidden bg-[#123B50] text-white pt-16 pb-8 mt-16">
+          {/* Watermark: footer-watermark.png if present, otherwise the logo */}
+          <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center">
+            <Photo
+              name="footer-watermark"
+              className="absolute inset-0 w-full h-full object-cover opacity-[0.18]"
+              fallback={<Photo name="logo" className="max-h-[85%] max-w-[70%] object-contain opacity-[0.07]" />}
+            />
+          </div>
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-white/10">
               {/* Brand Column */}
               <div className="space-y-4">
