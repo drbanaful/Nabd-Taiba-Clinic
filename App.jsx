@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   Stethoscope, Calendar, Clock, MapPin, Phone, Mail, Globe, Menu, X,
   ChevronRight, ChevronLeft, ShieldCheck, HeartHandshake, UserCheck,
@@ -8,10 +8,12 @@ import {
   ExternalLink, Copy, Check, Eye, Lock, Database, Code2, RefreshCw,
   Info, Award, HeartPulse, Baby, Smile, Activity, Microscope,
   ShieldAlert, Languages, Send, CalendarCheck, XCircle, HelpCircle,
-  Bone, Brain, Ear, Pill, Syringe, Thermometer, Heart, Droplets, Dna, FlaskConical, Ambulance, Scissors
+  Bone, Brain, Ear, Pill, Syringe, Thermometer, Heart, Droplets, Dna, FlaskConical, Ambulance, Scissors,
+  Upload, Camera
 } from 'lucide-react';
 import {
-  supabase, loadAllData, fetchStaffRole, bookAppointment, getBookedSlots, sendMessage
+  supabase, loadAllData, fetchStaffRole, bookAppointment, getBookedSlots, sendMessage,
+  uploadSiteImage, removeSiteImage, moveSiteImage
 } from './supabase';
 
 const findLabServiceId = (db) =>
@@ -39,7 +41,7 @@ const DEFAULT_SETTINGS = {
   seoDescriptionAr: 'عيادة نبض طيبة الطبية في حي المغيسلة بالمدينة المنورة، المملكة العربية السعودية. استشارات طبية متخصصة، فحوصات تشخيصية، وباقات صحية وقائية.'
 };
 
-// Clearly flagged as Sample Data / بيانات تجريبية for initial demonstration & CMS editing
+// Clearly flagged as Sample Data / بيانات تجريبية for initial demonstration & HIMS editing
 const INITIAL_SERVICES = [
   {
     id: 'srv-general',
@@ -141,7 +143,7 @@ const INITIAL_DOCTORS = [
     qualificationsAr: 'بكالوريوس الطب والجراحة، ماجستير طب الأطفال (بيانات تجريبية)',
     experienceEn: 'Focused on infant wellness, pediatric infections, and growth monitoring',
     experienceAr: 'تركيز سريري على صحة الرضع، والتهابات الأطفال، ومتابعة النمو',
-    bioEn: 'Committed to gentle, thorough pediatric care for children in Madinah. Administrators can update this profile with real physician credentials via the CMS.',
+    bioEn: 'Committed to gentle, thorough pediatric care for children in Madinah. Administrators can update this profile with real physician credentials via the HIMS.',
     bioAr: 'ملتزمة بتقديم رعاية لطيفة وشاملة للأطفال في المدينة المنورة. يمكن للإدارة تحديث هذا الملف ببيانات الطبيبة الفعلية عبر نظام إدارة المحتوى.',
     languages: ['Arabic', 'English'],
     scheduleDays: ['Sat', 'Sun', 'Tue', 'Wed', 'Thu'],
@@ -331,7 +333,7 @@ const INITIAL_APPOINTMENTS = [
     email: '',
     age: '34',
     preferredLang: 'ar',
-    reason: 'Routine checkup (Sample CMS entry)',
+    reason: 'Routine checkup (Sample HIMS entry)',
     status: 'pending', // 'pending' | 'confirmed' | 'cancelled'
     createdAt: '2026-11-28T18:30:00Z',
     isSample: true
@@ -359,10 +361,10 @@ const UI_TEXT = {
       blog: 'Health Articles',
       contact: 'Contact Us',
       bookNow: 'Book Appointment',
-      admin: 'Admin CMS'
+      admin: 'HIMS'
     },
     badges: {
-      sample: 'Sample Data — Editable in CMS',
+      sample: 'Sample Data — Editable in HIMS',
       singleLocation: 'Single Location • Al Mughaysilah, Madinah',
       pendingStatus: 'Appointment Request — Pending Clinic Confirmation',
       confirmedStatus: 'Confirmed by Clinic',
@@ -500,7 +502,7 @@ const UI_TEXT = {
       blog: 'المقالات الصحية',
       contact: 'تواصل معنا',
       bookNow: 'احجز موعداً',
-      admin: 'لوحة الإدارة'
+      admin: 'HIMS'
     },
     badges: {
       sample: 'بيانات تجريبية — قابلة للتعديل من لوحة الإدارة',
@@ -703,12 +705,12 @@ const ServiceIcon = ({ name, className = 'w-6 h-6' }) => {
 const SampleBadge = ({ lang, compact = false }) => (
   <span
     className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/80"
-    title={lang === 'ar' ? 'هذا المحتوى تجريبي ويمكن تعديله من لوحة الإدارة' : 'Sample placeholder content editable in Admin CMS'}
+    title={lang === 'ar' ? 'هذا المحتوى تجريبي ويمكن تعديله من لوحة الإدارة' : 'Sample placeholder content editable in HIMS'}
   >
     <Info className="w-3.5 h-3.5 text-amber-600 shrink-0" />
     {compact
       ? (lang === 'ar' ? 'نموذج تجريبي' : 'Sample')
-      : (lang === 'ar' ? 'بيانات تجريبية • قابلة للتعديل' : 'Sample Data • Editable in CMS')}
+      : (lang === 'ar' ? 'بيانات تجريبية • قابلة للتعديل' : 'Sample Data • Editable in HIMS')}
   </span>
 );
 
@@ -773,6 +775,7 @@ export default function App() {
   const reloadData = async () => {
     try {
       const data = await loadAllData();
+      setImageMap(data.images);
       setDb({
         ...data,
         settings: {
@@ -1140,7 +1143,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer (Hidden when inside full Admin CMS to maximize workspace, visible on all public pages) */}
+      {/* Footer (Hidden when inside full Admin HIMS to maximize workspace, visible on all public pages) */}
       {activePage !== 'admin' && (
         <footer className="relative overflow-hidden bg-[#123B50] text-white pt-16 pb-8 mt-16">
           {/* Watermark: footer-watermark.png if present, otherwise the logo */}
@@ -3316,7 +3319,7 @@ function ContactPage({ lang, isRtl, t, db, setDb, showToast, openLegalModal }) {
 }
 
 // ============================================================================
-// 13. INTEGRATED ADMIN DASHBOARD / CMS WITH ROLE-BASED ACCESS CONTROL (RBAC)
+// 13. INTEGRATED ADMIN DASHBOARD / HIMS WITH ROLE-BASED ACCESS CONTROL (RBAC)
 // ============================================================================
 
 function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigateTo, role, onLogout, reloadData }) {
@@ -3326,7 +3329,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
   const canAccess = (tab) => {
     if (role === 'super_admin') return true;
     if (role === 'receptionist') return ['overview', 'appointments', 'messages'].includes(tab);
-    if (role === 'content_editor') return ['overview', 'doctors', 'services', 'packages', 'blog'].includes(tab);
+    if (role === 'content_editor') return ['overview', 'doctors', 'services', 'packages', 'blog', 'images'].includes(tab);
     return false;
   };
 
@@ -3338,6 +3341,9 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
 
   // Quick Add Service state
   const [newSrvEn, setNewSrvEn] = useState('');
+  const [newSrvFile, setNewSrvFile] = useState(null);
+  const [newDocFile, setNewDocFile] = useState(null);
+  const [newPkgFile, setNewPkgFile] = useState(null);
   const [newSrvIcon, setNewSrvIcon] = useState('');
   const [newSrvAr, setNewSrvAr] = useState('');
   const [newSrvDescEn, setNewSrvDescEn] = useState('');
@@ -3355,6 +3361,16 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
   const [newPkgAr, setNewPkgAr] = useState('');
   const [newPkgPrice, setNewPkgPrice] = useState('');
 
+  const uploadAfterAdd = async (key, file) => {
+    if (!file) return;
+    try {
+      await uploadSiteImage(key, file);
+      await reloadData();
+    } catch (err) {
+      showToast(friendlyError(err, isRtl), 'error');
+    }
+  };
+
   const dbCall = async (promise, msgAr, msgEn) => {
     const { error } = await promise;
     if (error) {
@@ -3368,8 +3384,17 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
 
   // Services, doctors and packages are hidden (active = false), not erased,
   // so old appointments keep pointing at a real record.
-  const removeItem = (table, id, msgAr, msgEn) =>
-    dbCall(supabase.from(table).update({ active: false }).eq('id', id), msgAr, msgEn);
+  const removeItem = async (table, id, msgAr, msgEn, imageKey) => {
+    const ok = await dbCall(supabase.from(table).update({ active: false }).eq('id', id), msgAr, msgEn);
+    if (ok && imageKey && imageMap[imageKey]) {
+      try {
+        await removeSiteImage(imageKey, imageMap[imageKey].path);
+        await reloadData();
+      } catch (e) {
+        /* the item is already hidden, a leftover photo is harmless */
+      }
+    }
+  };
 
   const updateAppointmentStatus = (id, status) =>
     dbCall(
@@ -3437,6 +3462,8 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
       'Medical service added'
     );
     if (ok) {
+      await uploadAfterAdd(`services/${slugify(newSrvEn)}`, newSrvFile);
+      setNewSrvFile(null);
       setNewSrvEn('');
       setNewSrvAr('');
       setNewSrvDescEn('');
@@ -3457,7 +3484,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
         designation_ar: 'أخصائي طبي',
         qualifications_en: newDocQualEn.trim() || 'Licensed Physician',
         qualifications_ar: newDocQualAr.trim() || 'طبيب مرخص',
-        bio_en: 'Verified physician profile added via Nabd Taiba CMS.',
+        bio_en: 'Verified physician profile added via Nabd Taiba HIMS.',
         bio_ar: 'ملف طبيب معتمد تمت إضافته عبر نظام إدارة المحتوى.',
         schedule_days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'],
         time_slots: ['10:00', '11:00', '17:00', '18:00', '19:00']
@@ -3466,6 +3493,8 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
       'Doctor profile added'
     );
     if (ok) {
+      await uploadAfterAdd(`doctors/${slugify(newDocEn)}`, newDocFile);
+      setNewDocFile(null);
       setNewDocEn('');
       setNewDocAr('');
       setNewDocQualEn('');
@@ -3492,6 +3521,8 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
       'Health package added'
     );
     if (ok) {
+      await uploadAfterAdd(`packages/${slugify(newPkgEn)}`, newPkgFile);
+      setNewPkgFile(null);
       setNewPkgEn('');
       setNewPkgAr('');
       setNewPkgPrice('');
@@ -3501,10 +3532,11 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
   const navItems = [
     { id: 'overview', icon: LayoutDashboard, labelEn: 'Dashboard Overview', labelAr: 'نظرة عامة' },
     { id: 'appointments', icon: CalendarCheck, labelEn: 'Appointments', labelAr: 'إدارة المواعيد' },
-    { id: 'doctors', icon: UserCheck, labelEn: 'Doctors CMS', labelAr: 'إدارة الأطباء' },
-    { id: 'services', icon: Stethoscope, labelEn: 'Services CMS', labelAr: 'إدارة الخدمات' },
+    { id: 'doctors', icon: UserCheck, labelEn: 'Doctors', labelAr: 'إدارة الأطباء' },
+    { id: 'services', icon: Stethoscope, labelEn: 'Services', labelAr: 'إدارة الخدمات' },
     { id: 'packages', icon: Package, labelEn: 'Health Packages', labelAr: 'الباقات الصحية' },
     { id: 'blog', icon: FileText, labelEn: 'Health Articles', labelAr: 'المقالات الطبية' },
+    { id: 'images', icon: Camera, labelEn: 'Website Images', labelAr: 'صور الموقع' },
     { id: 'messages', icon: MessageSquare, labelEn: 'Contact Inquiries', labelAr: 'رسائل الزوار' },
     { id: 'settings', icon: Settings, labelEn: 'Website Settings', labelAr: 'إعدادات الموقع' },
     { id: 'schema', icon: Database, labelEn: 'Supabase & SEO Blueprint', labelAr: 'قاعدة البيانات و SEO' }
@@ -3517,10 +3549,10 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
         <div>
           <div className="flex items-center gap-2 text-xs text-[#36A89B] font-semibold">
             <Lock className="w-4 h-4" />
-            <span>{isRtl ? 'لوحة تحكم إدارة العيادة (RBAC)' : 'Clinic Administration & CMS Portal (RBAC)'}</span>
+            <span>{isRtl ? 'نظام إدارة معلومات المستشفى (HIMS)' : 'Hospital Information Management System (HIMS)'}</span>
           </div>
           <h1 className="text-2xl font-bold mt-1">
-            {isRtl ? 'نظام إدارة عيادة نبض طيبة الطبية' : 'Nabd Taiba Medical Clinic — Admin CMS'}
+            {isRtl ? 'نظام HIMS — عيادة نبض طيبة الطبية' : 'Nabd Taiba Medical Clinic — HIMS'}
           </h1>
         </div>
 
@@ -3588,7 +3620,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
           })}
         </aside>
 
-        {/* Main CMS Panel Workspace */}
+        {/* Main HIMS Panel Workspace */}
         <div className="lg:col-span-9 space-y-6">
           {/* 1. OVERVIEW */}
           {adminTab === 'overview' && (
@@ -3716,7 +3748,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
             </div>
           )}
 
-          {/* 3. DOCTORS CMS */}
+          {/* 3. DOCTORS HIMS */}
           {adminTab === 'doctors' && (
             <div className="space-y-6">
               <form onSubmit={handleAddDoctor} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
@@ -3758,6 +3790,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                     className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
                   />
                 </div>
+                <PhotoPicker file={newDocFile} onChange={setNewDocFile} isRtl={isRtl} label={isRtl ? 'اختيار صورة' : 'Choose doctor photo'} />
                 <button type="submit" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#087F8C] text-white text-xs font-semibold">
                   <Plus className="w-4 h-4" />
                   <span>{isRtl ? 'إضافة الطبيب' : 'Add Doctor'}</span>
@@ -3774,10 +3807,12 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                         {doc.isSample && <SampleBadge lang={lang} compact />}
                       </div>
                       <div className="text-xs text-slate-500">{isRtl ? doc.qualificationsAr : doc.qualificationsEn}</div>
-                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/doctors/{slugify(doc.nameEn)}.jpg</div>
+                      <div className="mt-2">
+                        <ImageUploadButton imageKey={`doctors/${slugify(doc.nameEn)}`} isRtl={isRtl} showToast={showToast} reloadData={reloadData} size="sm" />
+                      </div>
                     </div>
                     <button
-                      onClick={() => removeItem('doctors', doc.id, 'تم حذف سجل الطبيب', 'Doctor removed')}
+                      onClick={() => removeItem('doctors', doc.id, 'تم حذف سجل الطبيب', 'Doctor removed', `doctors/${slugify(doc.nameEn)}`)}
                       className="p-2 rounded-lg text-red-600 hover:bg-red-50"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -3788,7 +3823,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
             </div>
           )}
 
-          {/* 4. SERVICES CMS */}
+          {/* 4. SERVICES HIMS */}
           {adminTab === 'services' && (
             <div className="space-y-6">
               <form onSubmit={handleAddService} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
@@ -3841,6 +3876,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                     </select>
                   </div>
                 </div>
+                <PhotoPicker file={newSrvFile} onChange={setNewSrvFile} isRtl={isRtl} label={isRtl ? 'اختيار صورة' : 'Choose service photo'} />
                 <button type="submit" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#087F8C] text-white text-xs font-semibold">
                   <Plus className="w-4 h-4" />
                   <span>{isRtl ? 'إضافة الخدمة' : 'Add Service'}</span>
@@ -3859,7 +3895,9 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                         {srv.isSample && <SampleBadge lang={lang} compact />}
                       </div>
                       <div className="text-xs text-slate-500">{isRtl ? srv.shortDescAr : srv.shortDescEn}</div>
-                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/services/{slugify(srv.titleEn)}.jpg</div>
+                      <div className="mt-2">
+                        <ImageUploadButton imageKey={`services/${slugify(srv.titleEn)}`} isRtl={isRtl} showToast={showToast} reloadData={reloadData} size="sm" />
+                      </div>
                     </div>
                     <select
                       value={SERVICE_ICON_LABELS[srv.icon] ? srv.icon : 'Stethoscope'}
@@ -3878,7 +3916,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                       ))}
                     </select>
                     <button
-                      onClick={() => removeItem('services', srv.id, 'تم حذف الخدمة', 'Service removed')}
+                      onClick={() => removeItem('services', srv.id, 'تم حذف الخدمة', 'Service removed', `services/${slugify(srv.titleEn)}`)}
                       className="p-2 rounded-lg text-red-600 hover:bg-red-50"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -3889,7 +3927,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
             </div>
           )}
 
-          {/* 5. HEALTH PACKAGES CMS */}
+          {/* 5. HEALTH PACKAGES HIMS */}
           {adminTab === 'packages' && (
             <div className="space-y-6">
               <form onSubmit={handleAddPackage} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
@@ -3919,6 +3957,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                     className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
                   />
                 </div>
+                <PhotoPicker file={newPkgFile} onChange={setNewPkgFile} isRtl={isRtl} label={isRtl ? 'اختيار صورة' : 'Choose package photo'} />
                 <button type="submit" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#087F8C] text-white text-xs font-semibold">
                   <Plus className="w-4 h-4" />
                   <span>{isRtl ? 'إضافة الباقة' : 'Add Package'}</span>
@@ -3936,10 +3975,12 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                       <div className="text-xs text-slate-500">
                         {pkg.priceSar ? `${pkg.priceSar} SAR` : (isRtl ? 'السعر غير محدد بعد' : 'Price not yet configured')}
                       </div>
-                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/packages/{slugify(pkg.titleEn)}.jpg</div>
+                      <div className="mt-2">
+                        <ImageUploadButton imageKey={`packages/${slugify(pkg.titleEn)}`} isRtl={isRtl} showToast={showToast} reloadData={reloadData} size="sm" />
+                      </div>
                     </div>
                     <button
-                      onClick={() => removeItem('packages', pkg.id, 'تم حذف الباقة', 'Package removed')}
+                      onClick={() => removeItem('packages', pkg.id, 'تم حذف الباقة', 'Package removed', `packages/${slugify(pkg.titleEn)}`)}
                       className="p-2 rounded-lg text-red-600 hover:bg-red-50"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -3950,28 +3991,21 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
             </div>
           )}
 
-          {/* 6. BLOG CMS */}
+          {/* 6. HEALTH ARTICLES */}
           {adminTab === 'blog' && (
-            <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-              <h2 className="text-lg font-bold text-[#123B50]">{isRtl ? 'إدارة المقالات الصحية' : 'Medical Articles Management'}</h2>
-              {db.articles.map((art) => (
-                <div key={art.id} className="p-4 rounded-xl bg-[#F5F9FA] flex items-center justify-between gap-3">
-                  <div>
-                    <div className="font-bold text-sm text-[#123B50]">{isRtl ? art.titleAr : art.titleEn}</div>
-                    <div className="text-xs text-slate-500">{art.date} • {isRtl ? art.reviewerAr : art.reviewerEn}</div>
-                      <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/articles/{slugify(art.titleEn)}.jpg</div>
-                  </div>
-                  <button
-                    onClick={() => dbCall(supabase.from('articles').update({ published: !art.published }).eq('id', art.id), 'تم تحديث حالة النشر', 'Publication status toggled')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                      art.published ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {art.published ? (isRtl ? 'منشور' : 'Published') : (isRtl ? 'مسودة' : 'Draft')}
-                  </button>
-                </div>
-              ))}
-            </div>
+            <ArticlesAdmin
+              db={db}
+              lang={lang}
+              isRtl={isRtl}
+              showToast={showToast}
+              reloadData={reloadData}
+              dbCall={dbCall}
+            />
+          )}
+
+          {/* 6b. WEBSITE IMAGES */}
+          {adminTab === 'images' && (
+            <WebsiteImagesAdmin isRtl={isRtl} showToast={showToast} reloadData={reloadData} />
           )}
 
           {/* 7. CONTACT MESSAGES */}
@@ -4153,7 +4187,7 @@ function AdminLogin({ isRtl, showToast }) {
       <form onSubmit={handleLogin} className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm space-y-5">
         <div className="flex items-center gap-2.5 text-[#123B50]">
           <Lock className="w-5 h-5 text-[#087F8C]" />
-          <h1 className="text-xl font-bold">{isRtl ? 'دخول إدارة العيادة' : 'Clinic Staff Login'}</h1>
+          <h1 className="text-xl font-bold">{isRtl ? 'دخول نظام HIMS' : 'HIMS Login — Clinic Staff'}</h1>
         </div>
         <div>
           <label className="block text-xs font-semibold text-[#123B50] mb-1.5">{isRtl ? 'البريد الإلكتروني' : 'Email'}</label>
@@ -4221,18 +4255,52 @@ const slugify = (s) =>
 
 const PHOTO_EXTS = ['jpg', 'png', 'webp', 'jpeg'];
 
-// Shows /images/<name>.jpg (or .png, .webp, .jpeg). If no file exists,
-// it shows the fallback, or nothing, so a missing photo never leaves a gap.
+// Photos uploaded from HIMS are kept in a small shared store so every
+// <Photo> on the page updates as soon as a new image is uploaded.
+let imageMap = {};
+const imageListeners = new Set();
+const setImageMap = (m) => {
+  imageMap = m || {};
+  imageListeners.forEach((l) => l());
+};
+const subscribeImages = (cb) => {
+  imageListeners.add(cb);
+  return () => imageListeners.delete(cb);
+};
+const useImageMap = () => useSyncExternalStore(subscribeImages, () => imageMap);
+
+// Shows the photo uploaded in HIMS under this name. If none was uploaded it
+// looks for /images/<name>.jpg (or .png, .webp, .jpeg), and if there is no
+// file either it shows the fallback, or nothing, so a missing photo never
+// leaves a gap.
 function Photo({ name, alt = '', className = '', fallback = null }) {
+  const images = useImageMap();
+  const uploaded = name ? images[name] : null;
   const [extIndex, setExtIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
 
   useEffect(() => {
     setExtIndex(0);
     setLoaded(false);
-  }, [name]);
+    setUploadFailed(false);
+  }, [name, uploaded && uploaded.url]);
 
-  if (!name || extIndex >= PHOTO_EXTS.length) return fallback;
+  if (!name) return fallback;
+
+  if (uploaded && !uploadFailed) {
+    return (
+      <img
+        src={uploaded.url}
+        alt={alt}
+        className={className}
+        loading="lazy"
+        onError={() => setUploadFailed(true)}
+      />
+    );
+  }
+
+  if (extIndex >= PHOTO_EXTS.length) return fallback;
 
   return (
     <img
@@ -4276,5 +4344,516 @@ function DoctorAvatar({ doc, size = 'md' }) {
         </div>
       }
     />
+  );
+}
+
+
+// ============================================================================
+// 16. HIMS: PHOTO UPLOAD HELPERS, ARTICLES FORM, WEBSITE IMAGES
+// ============================================================================
+
+const friendlyError = (err, isRtl) => {
+  const msg = String((err && err.message) || err || '');
+  if (/bucket not found|site_images|schema cache|relation .* does not exist/i.test(msg)) {
+    return isRtl
+      ? 'تخزين الصور غير مفعّل بعد. شغّل ملف images.sql في Supabase.'
+      : 'Image storage is not set up yet. Run images.sql in Supabase first.';
+  }
+  if (/row-level security|violates row|permission denied|not authorized|unauthorized/i.test(msg)) {
+    return isRtl ? 'ليست لديك صلاحية لهذا الإجراء.' : 'Your HIMS role is not allowed to do this.';
+  }
+  return msg || (isRtl ? 'حدث خطأ' : 'Something went wrong');
+};
+
+// Upload / change / remove one photo, right next to the item it belongs to.
+function ImageUploadButton({ imageKey, isRtl, showToast, reloadData, keepAlpha = false, size = 'md' }) {
+  const images = useImageMap();
+  const current = images[imageKey];
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef(null);
+  const box = size === 'sm' ? 'w-12 h-12' : 'w-16 h-16';
+
+  const onPick = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      await uploadSiteImage(imageKey, file, { keepAlpha, oldPath: current && current.path });
+      await reloadData();
+      showToast(isRtl ? 'تم رفع الصورة' : 'Photo uploaded');
+    } catch (err) {
+      showToast(friendlyError(err, isRtl), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onRemove = async () => {
+    if (!window.confirm(isRtl ? 'حذف هذه الصورة؟' : 'Remove this photo?')) return;
+    setBusy(true);
+    try {
+      await removeSiteImage(imageKey, current && current.path);
+      await reloadData();
+      showToast(isRtl ? 'تم حذف الصورة' : 'Photo removed');
+    } catch (err) {
+      showToast(friendlyError(err, isRtl), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-3">
+      <div className={`${box} rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0`}>
+        <Photo
+          name={imageKey}
+          className="w-full h-full object-cover"
+          fallback={<Camera className="w-5 h-5 text-slate-400" />}
+        />
+      </div>
+      <div className="flex flex-col items-start gap-1">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => inputRef.current && inputRef.current.click()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-[#087F8C] text-xs font-semibold text-[#123B50] disabled:opacity-50"
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>
+            {busy
+              ? (isRtl ? 'جارٍ الرفع...' : 'Working...')
+              : current
+              ? (isRtl ? 'تغيير الصورة' : 'Change photo')
+              : (isRtl ? 'رفع صورة' : 'Upload photo')}
+          </span>
+        </button>
+        {current && !busy && (
+          <button type="button" onClick={onRemove} className="text-[11px] text-red-600 hover:underline">
+            {isRtl ? 'حذف الصورة' : 'Remove photo'}
+          </button>
+        )}
+      </div>
+      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onPick} />
+    </div>
+  );
+}
+
+// Choose a photo inside an "Add ..." form. It is uploaded when the form is saved.
+function PhotoPicker({ file, onChange, isRtl, label }) {
+  const [preview, setPreview] = useState('');
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!file) {
+      setPreview('');
+      return undefined;
+    }
+    const u = URL.createObjectURL(file);
+    setPreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+
+  return (
+    <div className="flex items-center gap-3">
+      <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+        {preview ? (
+          <img src={preview} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <Camera className="w-5 h-5 text-slate-400" />
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => ref.current && ref.current.click()}
+        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 hover:border-[#087F8C] text-xs font-semibold text-[#123B50]"
+      >
+        <Upload className="w-3.5 h-3.5" />
+        <span>{file ? (isRtl ? 'تغيير الصورة' : 'Change photo') : label}</span>
+      </button>
+      {file && (
+        <button type="button" onClick={() => onChange(null)} className="text-xs text-red-600 hover:underline">
+          {isRtl ? 'إزالة' : 'Remove'}
+        </button>
+      )}
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (f) onChange(f);
+        }}
+      />
+    </div>
+  );
+}
+
+const EMPTY_ARTICLE = {
+  id: null,
+  titleEn: '', titleAr: '',
+  categoryEn: '', categoryAr: '',
+  authorEn: '', authorAr: '',
+  reviewerEn: '', reviewerAr: '',
+  summaryEn: '', summaryAr: '',
+  contentEn: '', contentAr: '',
+  published: false,
+  date: ''
+};
+
+function ArticlesAdmin({ db, lang, isRtl, showToast, reloadData, dbCall }) {
+  const images = useImageMap();
+  const [form, setForm] = useState(EMPTY_ARTICLE);
+  const [file, setFile] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [originalSlug, setOriginalSlug] = useState('');
+
+  const today = () => new Date().toISOString().slice(0, 10);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const reset = () => {
+    setForm(EMPTY_ARTICLE);
+    setFile(null);
+    setOriginalSlug('');
+  };
+
+  const startEdit = (a) => {
+    setForm({ ...EMPTY_ARTICLE, ...a, date: a.date || today() });
+    setOriginalSlug(slugify(a.titleEn));
+    setFile(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      const row = {
+        title_en: form.titleEn.trim(),
+        title_ar: form.titleAr.trim(),
+        category_en: form.categoryEn.trim() || null,
+        category_ar: form.categoryAr.trim() || null,
+        author_en: form.authorEn.trim() || null,
+        author_ar: form.authorAr.trim() || null,
+        reviewer_en: form.reviewerEn.trim() || null,
+        reviewer_ar: form.reviewerAr.trim() || null,
+        summary_en: form.summaryEn.trim() || null,
+        summary_ar: form.summaryAr.trim() || null,
+        content_en: form.contentEn.trim() || null,
+        content_ar: form.contentAr.trim() || null,
+        published: !!form.published,
+        published_on: form.date || today()
+      };
+      const newSlug = slugify(form.titleEn);
+      const key = `articles/${newSlug}`;
+      const oldKey = `articles/${originalSlug}`;
+
+      const res = form.id
+        ? await supabase.from('articles').update(row).eq('id', form.id)
+        : await supabase.from('articles').insert(row);
+      if (res.error) throw res.error;
+
+      // The photo follows the article when its English title changes.
+      const renamed = form.id && originalSlug && originalSlug !== newSlug;
+      if (renamed) await moveSiteImage(oldKey, key, images[oldKey]);
+      if (file) {
+        const existing = images[key] || (renamed ? images[oldKey] : null);
+        await uploadSiteImage(key, file, { oldPath: existing && existing.path });
+      }
+
+      await reloadData();
+      showToast(
+        isRtl ? 'تم حفظ المقال' : form.id ? 'Article updated' : 'Article added'
+      );
+      reset();
+    } catch (err) {
+      showToast(friendlyError(err, isRtl), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (a) => {
+    if (!window.confirm(isRtl ? 'حذف هذا المقال نهائياً؟' : 'Delete this article permanently?')) return;
+    const key = `articles/${slugify(a.titleEn)}`;
+    const { error } = await supabase.from('articles').delete().eq('id', a.id);
+    if (error) {
+      showToast(friendlyError(error, isRtl), 'error');
+      return;
+    }
+    try {
+      if (images[key]) await removeSiteImage(key, images[key].path);
+    } catch (e) {
+      /* the article is already gone, a leftover photo is harmless */
+    }
+    await reloadData();
+    showToast(isRtl ? 'تم حذف المقال' : 'Article deleted');
+    if (form.id === a.id) reset();
+  };
+
+  const input = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm';
+  const label = 'block text-xs font-semibold text-[#123B50] mb-1';
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={save} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-[#123B50]">
+            {form.id
+              ? (isRtl ? 'تعديل المقال' : 'Edit Article')
+              : (isRtl ? 'إضافة مقال صحي جديد' : 'Add New Health Article')}
+          </h2>
+          {form.id && (
+            <button type="button" onClick={reset} className="text-xs text-slate-500 hover:underline">
+              {isRtl ? 'إلغاء التعديل' : 'Cancel editing'}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={label}>Title (English) *</label>
+            <input required value={form.titleEn} onChange={set('titleEn')} className={input} />
+          </div>
+          <div>
+            <label className={label}>العنوان (بالعربية) *</label>
+            <input required dir="rtl" value={form.titleAr} onChange={set('titleAr')} className={input} />
+          </div>
+          <div>
+            <label className={label}>Category (English)</label>
+            <input value={form.categoryEn} onChange={set('categoryEn')} placeholder="e.g. Preventive Health" className={input} />
+          </div>
+          <div>
+            <label className={label}>التصنيف (بالعربية)</label>
+            <input dir="rtl" value={form.categoryAr} onChange={set('categoryAr')} className={input} />
+          </div>
+          <div>
+            <label className={label}>Author (English)</label>
+            <input value={form.authorEn} onChange={set('authorEn')} className={input} />
+          </div>
+          <div>
+            <label className={label}>الكاتب (بالعربية)</label>
+            <input dir="rtl" value={form.authorAr} onChange={set('authorAr')} className={input} />
+          </div>
+          <div>
+            <label className={label}>Medically reviewed by (English)</label>
+            <input value={form.reviewerEn} onChange={set('reviewerEn')} placeholder="Name of the licensed physician" className={input} />
+          </div>
+          <div>
+            <label className={label}>راجعه طبياً (بالعربية)</label>
+            <input dir="rtl" value={form.reviewerAr} onChange={set('reviewerAr')} className={input} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={label}>Short summary (English)</label>
+            <textarea rows={2} value={form.summaryEn} onChange={set('summaryEn')} className={input} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={label}>ملخص قصير (بالعربية)</label>
+            <textarea rows={2} dir="rtl" value={form.summaryAr} onChange={set('summaryAr')} className={input} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={label}>Full article (English)</label>
+            <textarea rows={10} value={form.contentEn} onChange={set('contentEn')} className={input} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={label}>المقال الكامل (بالعربية)</label>
+            <textarea rows={10} dir="rtl" value={form.contentAr} onChange={set('contentAr')} className={input} />
+            <p className="text-[11px] text-slate-500 mt-1">
+              {isRtl ? 'اترك سطراً فارغاً بين الفقرات.' : 'Leave one blank line between paragraphs.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <PhotoPicker
+            file={file}
+            onChange={setFile}
+            isRtl={isRtl}
+            label={isRtl ? 'اختيار صورة للمقال' : 'Choose article photo'}
+          />
+          <div>
+            <label className={label}>{isRtl ? 'تاريخ النشر' : 'Publish date'}</label>
+            <input
+              type="date"
+              dir="ltr"
+              value={form.date || ''}
+              onChange={set('date')}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+          </div>
+          <label className="inline-flex items-center gap-2 text-sm text-[#123B50] font-medium">
+            <input
+              type="checkbox"
+              checked={form.published}
+              onChange={(e) => setForm((f) => ({ ...f, published: e.target.checked }))}
+              className="w-4 h-4 accent-[#087F8C]"
+            />
+            {isRtl ? 'نشر على الموقع الآن' : 'Publish on the website now'}
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#087F8C] text-white text-xs font-semibold disabled:opacity-50"
+        >
+          <Plus className="w-4 h-4" />
+          <span>
+            {saving
+              ? (isRtl ? 'جارٍ الحفظ...' : 'Saving...')
+              : form.id
+              ? (isRtl ? 'حفظ التعديلات' : 'Save Changes')
+              : (isRtl ? 'إضافة المقال' : 'Add Article')}
+          </span>
+        </button>
+      </form>
+
+      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-3">
+        <h3 className="font-bold text-base text-[#123B50]">
+          {isRtl ? 'المقالات الحالية' : 'Current Articles'}
+        </h3>
+        {db.articles.length === 0 && (
+          <p className="text-sm text-slate-500">{isRtl ? 'لا توجد مقالات بعد.' : 'No articles yet.'}</p>
+        )}
+        {db.articles.map((art) => (
+          <div key={art.id} className="p-4 rounded-xl bg-[#F5F9FA] space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-bold text-sm text-[#123B50] flex items-center gap-2 flex-wrap">
+                  <span>{isRtl ? art.titleAr : art.titleEn}</span>
+                  {art.isSample && <SampleBadge lang={lang} compact />}
+                </div>
+                <div className="text-xs text-slate-500">
+                  {art.date} • {isRtl ? art.reviewerAr : art.reviewerEn}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() =>
+                    dbCall(
+                      supabase.from('articles').update({ published: !art.published }).eq('id', art.id),
+                      'تم تحديث حالة النشر',
+                      'Publication status toggled'
+                    )
+                  }
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                    art.published ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {art.published ? (isRtl ? 'منشور' : 'Published') : (isRtl ? 'مسودة' : 'Draft')}
+                </button>
+                <button
+                  onClick={() => startEdit(art)}
+                  className="p-2 rounded-lg text-[#087F8C] hover:bg-[#087F8C]/10"
+                  title={isRtl ? 'تعديل' : 'Edit'}
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => remove(art)}
+                  className="p-2 rounded-lg text-red-600 hover:bg-red-50"
+                  title={isRtl ? 'حذف' : 'Delete'}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <ImageUploadButton
+              imageKey={`articles/${slugify(art.titleEn)}`}
+              isRtl={isRtl}
+              showToast={showToast}
+              reloadData={reloadData}
+              size="sm"
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const WEBSITE_IMAGE_GROUPS = [
+  {
+    titleEn: 'Brand', titleAr: 'الهوية',
+    slots: [
+      { key: 'logo', en: 'Clinic logo (header and footer)', ar: 'شعار العيادة (الرأس والتذييل)', alpha: true },
+      { key: 'footer-watermark', en: 'Footer background photo (e.g. building at night)', ar: 'صورة خلفية التذييل (مثل المبنى ليلاً)' }
+    ]
+  },
+  {
+    titleEn: 'Home page', titleAr: 'الصفحة الرئيسية',
+    slots: [
+      { key: 'home-hero', en: 'Top photo', ar: 'الصورة العلوية' },
+      { key: 'home-about', en: 'About section photo', ar: 'صورة قسم من نحن' },
+      { key: 'home-location', en: 'Location section photo', ar: 'صورة قسم الموقع' },
+      ...[1, 2, 3, 4, 5, 6].map((n) => ({ key: `home-gallery-${n}`, en: `Gallery photo ${n}`, ar: `صورة المعرض ${n}` }))
+    ]
+  },
+  {
+    titleEn: 'About Us page', titleAr: 'صفحة من نحن',
+    slots: [
+      { key: 'about-banner', en: 'Top photo', ar: 'الصورة العلوية' },
+      ...[1, 2, 3, 4, 5, 6].map((n) => ({ key: `about-${n}`, en: `Gallery photo ${n}`, ar: `صورة المعرض ${n}` }))
+    ]
+  },
+  {
+    titleEn: 'Page top photos', titleAr: 'صور أعلى الصفحات',
+    slots: [
+      { key: 'services-banner', en: 'Services page', ar: 'صفحة الخدمات' },
+      { key: 'doctors-banner', en: 'Doctors page', ar: 'صفحة الأطباء' },
+      { key: 'packages-banner', en: 'Health Packages page', ar: 'صفحة الباقات الصحية' },
+      { key: 'blog-banner', en: 'Health Articles page', ar: 'صفحة المقالات' },
+      { key: 'booking-banner', en: 'Book Appointment page', ar: 'صفحة حجز موعد' }
+    ]
+  },
+  {
+    titleEn: 'Contact page', titleAr: 'صفحة التواصل',
+    slots: [
+      { key: 'contact-banner', en: 'Top photo', ar: 'الصورة العلوية' },
+      { key: 'contact-building', en: 'Clinic entrance photo', ar: 'صورة مدخل العيادة' },
+      ...[1, 2, 3].map((n) => ({ key: `contact-gallery-${n}`, en: `Gallery photo ${n}`, ar: `صورة المعرض ${n}` }))
+    ]
+  }
+];
+
+function WebsiteImagesAdmin({ isRtl, showToast, reloadData }) {
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-2">
+        <h2 className="text-lg font-bold text-[#123B50]">{isRtl ? 'صور الموقع' : 'Website Images'}</h2>
+        <p className="text-xs text-slate-500 leading-relaxed">
+          {isRtl
+            ? 'ارفع صورة لكل موضع. تُصغَّر الصورة تلقائياً ثم تظهر في الموقع فوراً. صور الأطباء والخدمات والباقات والمقالات ترفعها من تبويباتها.'
+            : 'Upload a photo for each place on the website. Photos are resized automatically and appear on the site right away. Photos of doctors, services, packages and articles are uploaded from their own tabs.'}
+        </p>
+        <p className="text-xs text-slate-500">
+          {isRtl
+            ? 'لا ترفع صور مرضى بدون إذن كتابي منهم.'
+            : 'Do not upload photos that show patients without their written permission.'}
+        </p>
+      </div>
+
+      {WEBSITE_IMAGE_GROUPS.map((g) => (
+        <div key={g.titleEn} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-3">
+          <h3 className="font-bold text-base text-[#123B50]">{isRtl ? g.titleAr : g.titleEn}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {g.slots.map((s) => (
+              <div key={s.key} className="p-3.5 rounded-xl bg-[#F5F9FA] space-y-2">
+                <div className="text-xs font-semibold text-[#123B50]">{isRtl ? s.ar : s.en}</div>
+                <ImageUploadButton
+                  imageKey={s.key}
+                  isRtl={isRtl}
+                  showToast={showToast}
+                  reloadData={reloadData}
+                  keepAlpha={!!s.alpha}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

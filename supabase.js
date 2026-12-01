@@ -123,7 +123,7 @@ const mapMessage = (r) => ({
 // ---------- Loading ----------
 
 export async function loadAllData() {
-  const [settings, services, doctors, packages, articles, testimonials, appointments, messages] =
+  const [settings, services, doctors, packages, articles, testimonials, appointments, messages, siteImages] =
     await Promise.all([
       supabase.from('clinic_settings').select('*').eq('id', 1).maybeSingle(),
       supabase.from('services').select('*').order('sort_order').order('title_en'),
@@ -134,6 +134,8 @@ export async function loadAllData() {
       // Visitors get an empty list here because of Row Level Security.
       supabase.from('appointments').select('*').order('created_at', { ascending: false }),
       supabase.from('messages').select('*').order('created_at', { ascending: false }),
+      // If images.sql has not been run yet this just returns an error, which we ignore.
+      supabase.from('site_images').select('*'),
     ]);
 
   for (const r of [settings, services, doctors, packages, articles, testimonials]) {
@@ -151,6 +153,9 @@ export async function loadAllData() {
       .map((t) => ({ id: t.id, patientName: t.patient_name, text: t.body })),
     appointments: (appointments.data || []).map(mapAppointment),
     messages: (messages.data || []).map(mapMessage),
+    images: Object.fromEntries(
+      (siteImages.data || []).map((r) => [r.key, { url: r.url, path: r.path }])
+    ),
   };
 }
 
@@ -199,4 +204,86 @@ export async function sendMessage(m) {
     message: m.message,
     pdpl_consent: true,
   });
+}
+
+
+// ---------- Photos uploaded from the HIMS panel ----------
+
+const BUCKET = 'clinic-images';
+const MAX_RAW_BYTES = 20 * 1024 * 1024;
+
+// Shrinks a photo in the browser before upload so the website stays fast.
+// Logos and watermarks keep their transparent background (PNG).
+async function prepareImage(file, keepAlpha) {
+  if (!file || !file.type.startsWith('image/')) throw new Error('Please choose an image file (JPG, PNG or WEBP).');
+  if (file.size > MAX_RAW_BYTES) throw new Error('This image is larger than 20 MB. Please choose a smaller one.');
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch (e) {
+    throw new Error('This image format cannot be read. Please use JPG, PNG or WEBP.');
+  }
+
+  const maxSide = keepAlpha ? 900 : 1600;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext('2d');
+
+  const asPng = keepAlpha && file.type !== 'image/jpeg';
+  if (!asPng) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+  const type = asPng ? 'image/png' : 'image/jpeg';
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.85));
+  if (!blob) throw new Error('Could not process this image.');
+  return { blob, type, ext: asPng ? 'png' : 'jpg' };
+}
+
+// key example: 'home-hero', 'doctors/dr-ahmed-ali'
+export async function uploadSiteImage(key, file, { keepAlpha = false, oldPath = null } = {}) {
+  const { blob, type, ext } = await prepareImage(file, keepAlpha);
+  const path = `${key}/${Date.now()}.${ext}`;
+
+  const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000' });
+  if (up.error) throw up.error;
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+  const row = await supabase.from('site_images').upsert({
+    key,
+    url: data.publicUrl,
+    path,
+    updated_at: new Date().toISOString(),
+  });
+  if (row.error) {
+    await supabase.storage.from(BUCKET).remove([path]);
+    throw row.error;
+  }
+  if (oldPath && oldPath !== path) await supabase.storage.from(BUCKET).remove([oldPath]);
+  return data.publicUrl;
+}
+
+export async function removeSiteImage(key, path) {
+  const del = await supabase.from('site_images').delete().eq('key', key);
+  if (del.error) throw del.error;
+  if (path) await supabase.storage.from(BUCKET).remove([path]);
+}
+
+// Used when a doctor, service, package or article is renamed:
+// the photo follows the new name.
+export async function moveSiteImage(oldKey, newKey, image) {
+  if (!image || oldKey === newKey) return;
+  const put = await supabase.from('site_images').upsert({
+    key: newKey,
+    url: image.url,
+    path: image.path,
+    updated_at: new Date().toISOString(),
+  });
+  if (put.error) throw put.error;
+  await supabase.from('site_images').delete().eq('key', oldKey);
 }
