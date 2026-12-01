@@ -7,7 +7,8 @@ import {
   FileText, Package, MessageSquare, LayoutDashboard, Download,
   ExternalLink, Copy, Check, Eye, Lock, Database, Code2, RefreshCw,
   Info, Award, HeartPulse, Baby, Smile, Activity, Microscope,
-  ShieldAlert, Languages, Send, CalendarCheck, XCircle, HelpCircle
+  ShieldAlert, Languages, Send, CalendarCheck, XCircle, HelpCircle,
+  Bone, Brain, Ear, Pill, Syringe, Thermometer, Heart, Droplets, Dna, FlaskConical, Ambulance, Scissors
 } from 'lucide-react';
 import {
   supabase, loadAllData, fetchStaffRole, bookAppointment, getBookedSlots, sendMessage
@@ -634,16 +635,69 @@ const UI_TEXT = {
 // 3. HELPER COMPONENTS & ICONS
 // ============================================================================
 
+const SERVICE_ICONS = {
+  Stethoscope, Baby, HeartPulse, Smile, Sparkles, Microscope, Activity,
+  Bone, Brain, Ear, Eye, Pill, Syringe, Thermometer, Heart, Droplets, Dna,
+  FlaskConical, Ambulance, Scissors
+};
+
+const SERVICE_ICON_LABELS = {
+  Stethoscope: 'General / Family (Stethoscope)',
+  Baby: 'Pediatrics (Baby)',
+  HeartPulse: 'Internal Medicine / Cardiology (Heart pulse)',
+  Heart: 'Heart',
+  Smile: 'Dental (Smile)',
+  Sparkles: 'Dermatology / Skin (Sparkles)',
+  Microscope: 'Laboratory (Microscope)',
+  FlaskConical: 'Laboratory (Flask)',
+  Activity: 'Diagnostics (Activity)',
+  Bone: 'Orthopedics / Bones',
+  Brain: 'Neurology / Mental health (Brain)',
+  Ear: 'ENT (Ear)',
+  Eye: 'Eye care',
+  Pill: 'Pharmacy (Pill)',
+  Syringe: 'Vaccination / Injection (Syringe)',
+  Thermometer: 'Fever / Urgent care (Thermometer)',
+  Droplets: 'Blood / Diabetes (Droplets)',
+  Dna: 'Genetics (DNA)',
+  Ambulance: 'Emergency (Ambulance)',
+  Scissors: 'Minor surgery (Scissors)'
+};
+
+// Picks a sensible icon from the English service name when none is chosen.
+const guessServiceIcon = (title = '') => {
+  const s = title.toLowerCase();
+  const rules = [
+    [/pediatric|child|baby|neonat/, 'Baby'],
+    [/dental|dentist|oral|teeth|tooth/, 'Smile'],
+    [/derma|skin|hair|cosmetic/, 'Sparkles'],
+    [/lab|patholog|blood test/, 'Microscope'],
+    [/cardio|heart/, 'HeartPulse'],
+    [/internal/, 'HeartPulse'],
+    [/ortho|bone|joint|physio/, 'Bone'],
+    [/neuro|brain|psych|mental/, 'Brain'],
+    [/\bent\b|ear|nose|throat/, 'Ear'],
+    [/eye|ophthal|vision|optic/, 'Eye'],
+    [/pharm|medicine supply/, 'Pill'],
+    [/vaccin|immuni|injection/, 'Syringe'],
+    [/diabet|endocrin/, 'Droplets'],
+    [/emergen|urgent|ambul/, 'Ambulance'],
+    [/surg/, 'Scissors'],
+    [/radiolog|x-ray|ultrasound|scan|diagnos/, 'Activity']
+  ];
+  const hit = rules.find(([re]) => re.test(s));
+  return hit ? hit[1] : 'Stethoscope';
+};
+
+const VALID_PAGES = ['home', 'about', 'services', 'doctors', 'booking', 'packages', 'blog', 'contact', 'admin'];
+const pageFromHash = () => {
+  const p = (window.location.hash || '').replace(/^#\/?/, '');
+  return VALID_PAGES.includes(p) ? p : 'home';
+};
+
 const ServiceIcon = ({ name, className = 'w-6 h-6' }) => {
-  switch (name) {
-    case 'Baby': return <Baby className={className} />;
-    case 'HeartPulse': return <HeartPulse className={className} />;
-    case 'Smile': return <Smile className={className} />;
-    case 'Sparkles': return <Sparkles className={className} />;
-    case 'Microscope': return <Microscope className={className} />;
-    case 'Activity': return <Activity className={className} />;
-    default: return <Stethoscope className={className} />;
-  }
+  const Icon = SERVICE_ICONS[name] || Stethoscope;
+  return <Icon className={className} />;
 };
 
 const SampleBadge = ({ lang, compact = false }) => (
@@ -688,7 +742,7 @@ export default function App() {
   const isRtl = lang === 'ar';
 
   // Navigation & Modal State
-  const [activePage, setActivePage] = useState('home'); // 'home' | 'about' | 'services' | 'doctors' | 'booking' | 'packages' | 'blog' | 'contact' | 'admin'
+  const [activePage, setActivePage] = useState(pageFromHash); // 'home' | 'about' | 'services' | 'doctors' | 'booking' | 'packages' | 'blog' | 'contact' | 'admin'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedServiceModal, setSelectedServiceModal] = useState(null);
   const [selectedDoctorModal, setSelectedDoctorModal] = useState(null);
@@ -770,10 +824,29 @@ export default function App() {
   };
 
   const navigateTo = (page) => {
+    if (window.location.hash !== `#/${page}`) {
+      window.history.pushState({ page }, '', `#/${page}`);
+    }
     setActivePage(page);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Browser Back / Forward: follow the address (#/services, #/doctors ...)
+  useEffect(() => {
+    const onPop = () => {
+      const page = pageFromHash();
+      setActivePage(page);
+      setMobileMenuOpen(false);
+      setSelectedServiceModal(null);
+      setSelectedDoctorModal(null);
+      setSelectedArticleModal(null);
+      setLegalModal(null);
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const startBooking = ({ serviceId = '', doctorId = '', note = '' } = {}) => {
     setBookingPrefill({ serviceId, doctorId, note });
@@ -2314,7 +2387,30 @@ function DoctorsPage({ lang, isRtl, t, db, startBooking, setSelectedDoctorModal 
 // ============================================================================
 
 function BookingPage({ lang, isRtl, t, db, setDb, prefill, showToast, openLegalModal }) {
-  const [step, setStep] = useState(prefill.serviceId ? (prefill.doctorId ? 3 : 2) : 1);
+  const [step, setStepState] = useState(prefill.serviceId ? (prefill.doctorId ? 3 : 2) : 1);
+
+  // Each booking step is a history entry, so the browser Back button goes
+  // to the previous step instead of leaving the booking page.
+  const setStep = (n) => {
+    setStepState(n);
+    if (n === 6) {
+      window.history.replaceState({ page: 'booking', step: 6 }, '', '#/booking');
+    } else {
+      window.history.pushState({ page: 'booking', step: n }, '', '#/booking');
+    }
+    window.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    window.history.replaceState({ page: 'booking', step: prefill.serviceId ? (prefill.doctorId ? 3 : 2) : 1 }, '', '#/booking');
+    const onPop = (e) => {
+      const s = e.state && e.state.page === 'booking' && e.state.step;
+      if (s && s < 6) setStepState(s);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const [serviceId, setServiceId] = useState(prefill.serviceId || '');
   const [doctorId, setDoctorId] = useState(prefill.doctorId || '');
   const [date, setDate] = useState(() => {
@@ -2493,6 +2589,32 @@ function BookingPage({ lang, isRtl, t, db, setDb, prefill, showToast, openLegalM
         {step === 2 && (
           <div className="space-y-6">
             <h2 className="text-xl font-bold text-[#123B50]">{t.booking.selectDoctor}</h2>
+            {availableDoctors.length === 0 && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-3">
+                <p className="text-sm text-amber-900">
+                  {isRtl
+                    ? 'لا يوجد أطباء متاحون للحجز الإلكتروني في هذه الخدمة حالياً. يرجى التواصل مع العيادة لتحديد الموعد.'
+                    : 'No doctors are open for online booking in this service right now. Please contact the clinic to arrange your visit.'}
+                </p>
+                <div className="flex flex-wrap gap-3 text-sm">
+                  {db.settings.phone && (
+                    <a href={`tel:${db.settings.phone}`} dir="ltr" className="px-4 py-2 rounded-xl bg-[#087F8C] text-white font-semibold">
+                      {db.settings.phone}
+                    </a>
+                  )}
+                  {db.settings.whatsapp && (
+                    <a
+                      href={`https://wa.me/${db.settings.whatsapp.replace(/[^0-9]/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-xl bg-[#25D366] text-white font-semibold"
+                    >
+                      WhatsApp
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {availableDoctors.map((doc) => (
                 <button
@@ -3216,6 +3338,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
 
   // Quick Add Service state
   const [newSrvEn, setNewSrvEn] = useState('');
+  const [newSrvIcon, setNewSrvIcon] = useState('');
   const [newSrvAr, setNewSrvAr] = useState('');
   const [newSrvDescEn, setNewSrvDescEn] = useState('');
   const [newSrvDescAr, setNewSrvDescAr] = useState('');
@@ -3302,7 +3425,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
     const descAr = newSrvDescAr.trim() || 'استشارة طبية ورعاية تشخيصية متخصصة.';
     const ok = await dbCall(
       supabase.from('services').insert({
-        icon: 'Stethoscope',
+        icon: newSrvIcon || guessServiceIcon(newSrvEn),
         title_en: newSrvEn.trim(),
         title_ar: newSrvAr.trim(),
         short_desc_en: descEn,
@@ -3318,6 +3441,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
       setNewSrvAr('');
       setNewSrvDescEn('');
       setNewSrvDescAr('');
+      setNewSrvIcon('');
     }
   };
 
@@ -3700,6 +3824,22 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                     onChange={(e) => setNewSrvDescAr(e.target.value)}
                     className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
                   />
+                  <div className="sm:col-span-2 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#087F8C]/10 text-[#087F8C] flex items-center justify-center shrink-0">
+                      <ServiceIcon name={newSrvIcon || guessServiceIcon(newSrvEn)} className="w-5 h-5" />
+                    </div>
+                    <select
+                      value={newSrvIcon}
+                      onChange={(e) => setNewSrvIcon(e.target.value)}
+                      dir="ltr"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                    >
+                      <option value="">{isRtl ? 'اختيار تلقائي حسب الاسم' : 'Icon: pick automatically from the name'}</option>
+                      {Object.keys(SERVICE_ICON_LABELS).map((k) => (
+                        <option key={k} value={k}>{SERVICE_ICON_LABELS[k]}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <button type="submit" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#087F8C] text-white text-xs font-semibold">
                   <Plus className="w-4 h-4" />
@@ -3710,7 +3850,10 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
               <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-3">
                 {db.services.map((srv) => (
                   <div key={srv.id} className="p-3.5 rounded-xl bg-[#F5F9FA] flex items-center justify-between gap-3">
-                    <div>
+                    <div className="w-10 h-10 rounded-xl bg-[#087F8C]/10 text-[#087F8C] flex items-center justify-center shrink-0">
+                      <ServiceIcon name={srv.icon} className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1">
                       <div className="font-bold text-sm text-[#123B50] flex items-center gap-2">
                         <span>{isRtl ? srv.titleAr : srv.titleEn}</span>
                         {srv.isSample && <SampleBadge lang={lang} compact />}
@@ -3718,6 +3861,22 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                       <div className="text-xs text-slate-500">{isRtl ? srv.shortDescAr : srv.shortDescEn}</div>
                       <div dir="ltr" className="text-[11px] text-[#087F8C] mt-0.5">images/services/{slugify(srv.titleEn)}.jpg</div>
                     </div>
+                    <select
+                      value={SERVICE_ICON_LABELS[srv.icon] ? srv.icon : 'Stethoscope'}
+                      onChange={(e) =>
+                        dbCall(
+                          supabase.from('services').update({ icon: e.target.value }).eq('id', srv.id),
+                          'تم تغيير الأيقونة',
+                          'Icon changed'
+                        )
+                      }
+                      dir="ltr"
+                      className="hidden sm:block max-w-[190px] px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+                    >
+                      {Object.keys(SERVICE_ICON_LABELS).map((k) => (
+                        <option key={k} value={k}>{SERVICE_ICON_LABELS[k]}</option>
+                      ))}
+                    </select>
                     <button
                       onClick={() => removeItem('services', srv.id, 'تم حذف الخدمة', 'Service removed')}
                       className="p-2 rounded-lg text-red-600 hover:bg-red-50"
