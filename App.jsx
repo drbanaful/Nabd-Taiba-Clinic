@@ -1870,17 +1870,21 @@ function HomePage({
                   className="bg-[#F5F9FA] rounded-2xl p-5 border border-slate-200/80 flex flex-col justify-between hover:shadow-md transition"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <DoctorAvatar doc={doc} size="md" />
-                      {doc.isSample && <SampleBadge lang={lang} compact />}
+                    <div className="relative">
+                      <DoctorAvatar doc={doc} size="card" />
+                      {doc.isSample && (
+                        <div className="absolute top-2 end-2">
+                          <SampleBadge lang={lang} compact />
+                        </div>
+                      )}
                     </div>
 
                     <div>
                       <h3 className="font-bold text-base text-[#123B50]">
                         {isRtl ? doc.nameAr : doc.nameEn}
                       </h3>
-                      <p className="text-xs font-medium text-[#087F8C] mt-0.5">
-                        {isRtl ? doc.designationAr : doc.designationEn}
+                      <p className="text-xs font-medium text-[#087F8C] mt-0.5 leading-snug">
+                        {doctorSubtitle(doc, isRtl)}
                       </p>
                     </div>
 
@@ -2327,17 +2331,21 @@ function DoctorsPage({ lang, isRtl, t, db, startBooking, setSelectedDoctorModal 
               className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition flex flex-col justify-between"
             >
               <div className="space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <DoctorAvatar doc={doc} size="md" />
-                  {doc.isSample && <SampleBadge lang={lang} compact />}
+                <div className="relative">
+                  <DoctorAvatar doc={doc} size="card" />
+                  {doc.isSample && (
+                    <div className="absolute top-2 end-2">
+                      <SampleBadge lang={lang} compact />
+                    </div>
+                  )}
                 </div>
 
                 <div>
                   <h2 className="text-lg font-bold text-[#123B50]">
                     {isRtl ? doc.nameAr : doc.nameEn}
                   </h2>
-                  <p className="text-xs font-semibold text-[#087F8C] mt-0.5">
-                    {isRtl ? doc.designationAr : doc.designationEn}
+                  <p className="text-xs font-semibold text-[#087F8C] mt-0.5 leading-snug">
+                    {doctorSubtitle(doc, isRtl)}
                   </p>
                 </div>
 
@@ -2348,10 +2356,6 @@ function DoctorsPage({ lang, isRtl, t, db, startBooking, setSelectedDoctorModal 
                 )}
 
                 <div className="text-xs text-slate-600 space-y-1.5 pt-1">
-                  <div>
-                    <span className="font-semibold text-[#123B50]">{isRtl ? 'المؤهلات: ' : 'Qualifications: '}</span>
-                    {isRtl ? doc.qualificationsAr : doc.qualificationsEn}
-                  </div>
                   <div>
                     <span className="font-semibold text-[#123B50]">{isRtl ? 'اللغات: ' : 'Languages: '}</span>
                     {doc.languages.join(', ')}
@@ -2638,7 +2642,7 @@ function BookingPage({ lang, isRtl, t, db, setDb, prefill, showToast, openLegalM
                       {isRtl ? doc.nameAr : doc.nameEn}
                     </div>
                     <div className="text-xs text-[#087F8C]">
-                      {isRtl ? doc.designationAr : doc.designationEn}
+                      {doctorSubtitle(doc, isRtl)}
                     </div>
                     <div className="text-xs text-slate-500">
                       {doc.languages.join(' • ')}
@@ -4330,14 +4334,24 @@ function Gallery({ prefix, count = 6, inner = false }) {
   );
 }
 
+// Line under the doctor's name on cards: qualifications first, job title if none.
+const doctorSubtitle = (doc, isRtl) =>
+  (isRtl ? doc.qualificationsAr : doc.qualificationsEn) ||
+  (isRtl ? doc.designationAr : doc.designationEn) ||
+  '';
+
 function DoctorAvatar({ doc, size = 'md' }) {
-  const dims = size === 'lg' ? 'w-20 h-20 rounded-2xl' : size === 'sm' ? 'w-11 h-11 rounded-xl' : 'w-14 h-14 rounded-2xl';
-  const icon = size === 'lg' ? 'w-9 h-9' : size === 'sm' ? 'w-5 h-5' : 'w-7 h-7';
+  const dims =
+    size === 'card' ? 'w-full h-60 rounded-2xl'
+    : size === 'lg' ? 'w-28 h-28 rounded-2xl'
+    : size === 'sm' ? 'w-11 h-11 rounded-xl'
+    : 'w-14 h-14 rounded-2xl';
+  const icon = size === 'card' ? 'w-14 h-14' : size === 'lg' ? 'w-12 h-12' : size === 'sm' ? 'w-5 h-5' : 'w-7 h-7';
   return (
     <Photo
       name={`doctors/${slugify(doc.nameEn)}`}
       alt={doc.nameEn}
-      className={`${dims} object-cover shrink-0`}
+      className={`${dims} object-cover object-top shrink-0`}
       fallback={
         <div className={`${dims} bg-gradient-to-br from-[#087F8C] to-[#123B50] text-white flex items-center justify-center shrink-0`}>
           <UserCheck className={icon} />
