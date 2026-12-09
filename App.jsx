@@ -9,8 +9,13 @@ import {
   Info, Award, HeartPulse, Baby, Smile, Activity, Microscope,
   ShieldAlert, Languages, Send, CalendarCheck, XCircle, HelpCircle,
   Bone, Brain, Ear, Pill, Syringe, Thermometer, Heart, Droplets, Dna, FlaskConical, Ambulance, Scissors,
-  Upload, Camera
+  Upload, Camera, Bed, Receipt, Boxes, TrendingUp, UserPlus, ClipboardList
 } from 'lucide-react';
+import {
+  EMPTY_HIMS, loadHimsData, HimsDashboard, HimsTopBar, PatientsPanel, BedsPanel, BillingPanel,
+  PharmacyPanel, InventoryPanel, LabPanel, BookingDesk, StaffPanel, ReportsPanel, SetupNotice
+} from './Hims';
+import { StatusChip, APPT_STATUS } from './HimsUi';
 import {
   supabase, loadAllData, fetchStaffRole, bookAppointment, getBookedSlots, sendMessage,
   uploadSiteImage, removeSiteImage, moveSiteImage
@@ -1138,6 +1143,7 @@ export default function App() {
               role={staffRole}
               onLogout={() => supabase.auth.signOut()}
               reloadData={reloadData}
+              myId={userId}
             />
           )
         )}
@@ -3326,13 +3332,35 @@ function ContactPage({ lang, isRtl, t, db, setDb, showToast, openLegalModal }) {
 // 13. INTEGRATED ADMIN DASHBOARD / HIMS WITH ROLE-BASED ACCESS CONTROL (RBAC)
 // ============================================================================
 
-function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigateTo, role, onLogout, reloadData }) {
-  const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'appointments' | 'doctors' | 'services' | 'packages' | 'blog' | 'messages' | 'settings' | 'schema'
+function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigateTo, role, onLogout, reloadData, myId }) {
+  const [adminTab, setAdminTab] = useState('overview');
+
+  // Hospital modules (patients, beds, billing, pharmacy, lab). Only staff who may use them load them.
+  const opsRole = role === 'super_admin' || role === 'receptionist';
+  const [hims, setHims] = useState(EMPTY_HIMS);
+  const reloadHims = async () => {
+    if (!opsRole) return;
+    try {
+      setHims(await loadHimsData());
+    } catch (e) {
+      /* keep the old data */
+    }
+  };
+  const reloadAll = async () => {
+    await reloadData();
+    await reloadHims();
+  };
+  useEffect(() => {
+    if (!opsRole) return undefined;
+    reloadHims();
+    const t = setInterval(() => { reloadData(); reloadHims(); }, 45000);
+    return () => clearInterval(t);
+  }, [role]);
 
   // Role Permission Matrix
   const canAccess = (tab) => {
     if (role === 'super_admin') return true;
-    if (role === 'receptionist') return ['overview', 'appointments', 'messages'].includes(tab);
+    if (role === 'receptionist') return ['overview', 'appointments', 'book', 'patients', 'beds', 'billing', 'pharmacy', 'lab', 'inventory', 'messages'].includes(tab);
     if (role === 'content_editor') return ['overview', 'doctors', 'services', 'packages', 'blog', 'images'].includes(tab);
     return false;
   };
@@ -3534,17 +3562,26 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
   };
 
   const navItems = [
-    { id: 'overview', icon: LayoutDashboard, labelEn: 'Dashboard Overview', labelAr: 'نظرة عامة' },
-    { id: 'appointments', icon: CalendarCheck, labelEn: 'Appointments', labelAr: 'إدارة المواعيد' },
-    { id: 'doctors', icon: UserCheck, labelEn: 'Doctors', labelAr: 'إدارة الأطباء' },
-    { id: 'services', icon: Stethoscope, labelEn: 'Services', labelAr: 'إدارة الخدمات' },
-    { id: 'packages', icon: Package, labelEn: 'Health Packages', labelAr: 'الباقات الصحية' },
-    { id: 'blog', icon: FileText, labelEn: 'Health Articles', labelAr: 'المقالات الطبية' },
-    { id: 'images', icon: Camera, labelEn: 'Website Images', labelAr: 'صور الموقع' },
-    { id: 'messages', icon: MessageSquare, labelEn: 'Contact Inquiries', labelAr: 'رسائل الزوار' },
-    { id: 'settings', icon: Settings, labelEn: 'Website Settings', labelAr: 'إعدادات الموقع' },
-    { id: 'schema', icon: Database, labelEn: 'Supabase & SEO Blueprint', labelAr: 'قاعدة البيانات و SEO' }
+    { id: 'overview', icon: LayoutDashboard, labelEn: 'Dashboard', labelAr: 'لوحة المعلومات', group: 'ops' },
+    { id: 'book', icon: CalendarCheck, labelEn: 'Book for Patient', labelAr: 'حجز لمريض', group: 'ops' },
+    { id: 'appointments', icon: ClipboardList, labelEn: 'Appointments', labelAr: 'المواعيد', group: 'ops' },
+    { id: 'patients', icon: Users, labelEn: 'Patients', labelAr: 'المرضى', group: 'ops' },
+    { id: 'doctors', icon: UserCheck, labelEn: 'Doctors', labelAr: 'الأطباء', group: 'ops' },
+    { id: 'services', icon: Stethoscope, labelEn: 'Departments (Services)', labelAr: 'الأقسام (الخدمات)', group: 'ops' },
+    { id: 'beds', icon: Bed, labelEn: 'Ward & Beds', labelAr: 'الأجنحة والأسرّة', group: 'ops' },
+    { id: 'billing', icon: Receipt, labelEn: 'Billing', labelAr: 'الفواتير', group: 'ops' },
+    { id: 'pharmacy', icon: Pill, labelEn: 'Pharmacy', labelAr: 'الصيدلية', group: 'ops' },
+    { id: 'lab', icon: FlaskConical, labelEn: 'Lab Reports', labelAr: 'تقارير المختبر', group: 'ops' },
+    { id: 'inventory', icon: Boxes, labelEn: 'Inventory', labelAr: 'المستلزمات', group: 'ops' },
+    { id: 'staff', icon: UserPlus, labelEn: 'Staff', labelAr: 'الموظفون', group: 'ops' },
+    { id: 'reports', icon: TrendingUp, labelEn: 'Reports', labelAr: 'التقارير', group: 'ops' },
+    { id: 'messages', icon: MessageSquare, labelEn: 'Contact Inquiries', labelAr: 'رسائل الزوار', group: 'ops' },
+    { id: 'packages', icon: Package, labelEn: 'Health Packages', labelAr: 'الباقات الصحية', group: 'web' },
+    { id: 'blog', icon: FileText, labelEn: 'Health Articles', labelAr: 'المقالات الطبية', group: 'web' },
+    { id: 'images', icon: Camera, labelEn: 'Website Images', labelAr: 'صور الموقع', group: 'web' },
+    { id: 'settings', icon: Settings, labelEn: 'Settings', labelAr: 'الإعدادات', group: 'web' }
   ];
+  const navVisible = navItems.filter((i) => canAccess(i.id));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -3598,74 +3635,67 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Sidebar Navigation */}
         <aside className="lg:col-span-3 space-y-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const allowed = canAccess(item.id);
+          {[['ops', isRtl ? 'إدارة العيادة' : 'Clinic'], ['web', isRtl ? 'الموقع الإلكتروني' : 'Website']].map(([g, title]) => {
+            const items = navVisible.filter((i) => i.group === g);
+            if (items.length === 0) return null;
             return (
-              <button
-                key={item.id}
-                disabled={!allowed}
-                onClick={() => setAdminTab(item.id)}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition ${
-                  !allowed
-                    ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
-                    : adminTab === item.id
-                    ? 'bg-[#087F8C] text-white font-semibold shadow-sm'
-                    : 'bg-white text-[#243746] hover:bg-slate-100 border border-slate-200/60'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4" />
-                  <span>{isRtl ? item.labelAr : item.labelEn}</span>
-                </span>
-                {!allowed && <Lock className="w-3.5 h-3.5" />}
-              </button>
+              <div key={g} className="space-y-1.5">
+                <div className="px-2 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{title}</div>
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setAdminTab(item.id)}
+                      className={`w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-medium transition ${
+                        adminTab === item.id
+                          ? 'bg-[#087F8C] text-white font-semibold shadow-sm'
+                          : 'bg-white text-[#243746] hover:bg-slate-100 border border-slate-200/60'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{isRtl ? item.labelAr : item.labelEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </aside>
 
         {/* Main HIMS Panel Workspace */}
         <div className="lg:col-span-9 space-y-6">
-          {/* 1. OVERVIEW */}
-          {adminTab === 'overview' && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {[
-                  { label: isRtl ? 'إجمالي المواعيد' : 'Total Appointments', val: db.appointments.length, color: 'text-[#123B50]' },
-                  { label: isRtl ? 'مواعيد بانتظار التأكيد' : 'Pending Confirmation', val: db.appointments.filter((a) => a.status === 'pending').length, color: 'text-amber-600' },
-                  { label: isRtl ? 'مواعيد مؤكدة' : 'Confirmed Bookings', val: db.appointments.filter((a) => a.status === 'confirmed').length, color: 'text-[#087F8C]' },
-                  { label: isRtl ? 'الأطباء المدرجون' : 'Listed Doctors', val: db.doctors.length, color: 'text-[#123B50]' },
-                  { label: isRtl ? 'الخدمات الطبية' : 'Medical Services', val: db.services.length, color: 'text-[#36A89B]' },
-                  { label: isRtl ? 'رسائل الزوار' : 'Contact Inquiries', val: db.messages.length, color: 'text-[#123B50]' }
-                ].map((stat, i) => (
-                  <div key={i} className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                    <div className="text-xs text-slate-500">{stat.label}</div>
-                    <div className={`text-3xl font-bold mt-1 ${stat.color}`}>{stat.val}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
-                <h3 className="font-bold text-base text-[#123B50]">
-                  {isRtl ? 'حالة جاهزية المحتوى والامتثال' : 'Content Verification & PDPL Readiness Checklist'}
-                </h3>
-                <ul className="space-y-2 text-xs text-slate-600">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#36A89B]" />
-                    <span>{isRtl ? 'موقع العيادة الوحيد مضبوط: طريق الأمير عبدالمجيد، حي المغيسلة، المدينة المنورة.' : 'Single location verified: Prince Abdulmajeed Road, Al Mughaysilah, Madinah.'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#36A89B]" />
-                    <span>{isRtl ? 'حماية البيانات الشخصية (PDPL): موافقة صريحة مفعلة في نماذج الحجز والتواصل.' : 'Saudi PDPL Compliance: Explicit consent enforced on booking and contact forms.'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-amber-500" />
-                    <span>{isRtl ? 'استبدل السجلات التجريبية (الأطباء، الخدمات، الهاتف، ساعات العمل) بالبيانات الرسمية المعتمدة من إدارة العيادة.' : 'Replace sample records (doctors, services, official phone, working hours) with verified clinic data before production launch.'}</span>
-                  </li>
-                </ul>
-              </div>
+          {opsRole && (
+            <div className="relative z-20">
+              <HimsTopBar db={db} hims={hims} isRtl={isRtl} go={setAdminTab} />
             </div>
           )}
+          {opsRole && adminTab !== 'overview' && !hims.ready && ['patients', 'beds', 'billing', 'pharmacy', 'lab', 'inventory'].includes(adminTab) && (
+            <SetupNotice isRtl={isRtl} />
+          )}
+
+          {/* 1. OVERVIEW */}
+          {adminTab === 'overview' && opsRole && (
+            <HimsDashboard db={db} hims={hims} isRtl={isRtl} go={setAdminTab} role={role} reloadAll={reloadAll} showToast={showToast} />
+          )}
+          {adminTab === 'overview' && !opsRole && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+              <h3 className="font-bold text-base text-[#123B50]">{isRtl ? 'مرحباً بك في نظام HIMS' : 'Welcome to HIMS'}</h3>
+              <p className="text-sm text-slate-600">
+                {isRtl ? 'يمكنك إدارة الأطباء والخدمات والباقات والمقالات وصور الموقع من القائمة الجانبية.' : 'Use the menu to manage doctors, services, packages, articles and website photos.'}
+              </p>
+            </div>
+          )}
+
+          {adminTab === 'book' && opsRole && <BookingDesk db={db} hims={hims} isRtl={isRtl} showToast={showToast} reloadAll={reloadAll} />}
+          {adminTab === 'patients' && opsRole && hims.ready && <PatientsPanel db={db} hims={hims} isRtl={isRtl} showToast={showToast} reloadHims={reloadHims} />}
+          {adminTab === 'beds' && opsRole && hims.ready && <BedsPanel hims={hims} isRtl={isRtl} showToast={showToast} reloadHims={reloadHims} />}
+          {adminTab === 'billing' && opsRole && hims.ready && <BillingPanel hims={hims} isRtl={isRtl} showToast={showToast} reloadHims={reloadHims} />}
+          {adminTab === 'pharmacy' && opsRole && hims.ready && <PharmacyPanel hims={hims} isRtl={isRtl} showToast={showToast} reloadHims={reloadHims} />}
+          {adminTab === 'inventory' && opsRole && hims.ready && <InventoryPanel hims={hims} isRtl={isRtl} showToast={showToast} reloadHims={reloadHims} />}
+          {adminTab === 'lab' && opsRole && hims.ready && <LabPanel hims={hims} isRtl={isRtl} showToast={showToast} reloadHims={reloadHims} />}
+          {adminTab === 'staff' && role === 'super_admin' && <StaffPanel isRtl={isRtl} showToast={showToast} myId={myId} />}
+          {adminTab === 'reports' && role === 'super_admin' && <ReportsPanel db={db} hims={hims} isRtl={isRtl} />}
 
           {/* 2. APPOINTMENTS MANAGEMENT */}
           {adminTab === 'appointments' && (
@@ -3683,6 +3713,8 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                     <option value="all">{isRtl ? 'جميع الحالات' : 'All Statuses'}</option>
                     <option value="pending">{isRtl ? 'قيد الانتظار' : 'Pending'}</option>
                     <option value="confirmed">{isRtl ? 'مؤكد' : 'Confirmed'}</option>
+                    <option value="in_progress">{isRtl ? 'قيد الكشف' : 'In Progress'}</option>
+                    <option value="completed">{isRtl ? 'مكتمل' : 'Completed'}</option>
                     <option value="cancelled">{isRtl ? 'ملغي' : 'Cancelled'}</option>
                   </select>
                   <button
@@ -3708,15 +3740,7 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                             <span dir="ltr" className="font-mono font-bold text-xs px-2.5 py-0.5 rounded bg-white border border-slate-200 text-[#123B50]">
                               {apt.reference}
                             </span>
-                            <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                              apt.status === 'confirmed'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : apt.status === 'cancelled'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              {apt.status.toUpperCase()}
-                            </span>
+                            <StatusChip status={apt.status} isRtl={isRtl} />
                             {apt.isSample && <SampleBadge lang={lang} compact />}
                           </div>
                           <div className="font-bold text-sm text-[#123B50]">
@@ -3728,15 +3752,22 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {apt.status !== 'confirmed' && (
-                            <button
-                              onClick={() => updateAppointmentStatus(apt.id, 'confirmed')}
-                              className="px-3 py-1.5 rounded-xl bg-[#087F8C] text-white text-xs font-semibold hover:bg-[#066873]"
-                            >
+                          {apt.status === 'pending' && (
+                            <button onClick={() => updateAppointmentStatus(apt.id, 'confirmed')} className="px-3 py-1.5 rounded-xl bg-[#087F8C] text-white text-xs font-semibold hover:bg-[#066873]">
                               {isRtl ? 'تأكيد' : 'Confirm'}
                             </button>
                           )}
-                          {apt.status !== 'cancelled' && (
+                          {(apt.status === 'pending' || apt.status === 'confirmed') && (
+                            <button onClick={() => updateAppointmentStatus(apt.id, 'in_progress')} className="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">
+                              {isRtl ? 'بدء الكشف' : 'Start'}
+                            </button>
+                          )}
+                          {apt.status === 'in_progress' && (
+                            <button onClick={() => updateAppointmentStatus(apt.id, 'completed')} className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+                              {isRtl ? 'إنهاء' : 'Complete'}
+                            </button>
+                          )}
+                          {apt.status !== 'cancelled' && apt.status !== 'completed' && (
                             <button
                               onClick={() => updateAppointmentStatus(apt.id, 'cancelled')}
                               className="px-3 py-1.5 rounded-xl bg-white border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50"
@@ -4115,51 +4146,6 @@ function AdminDashboard({ lang, isRtl, db, showToast, resetDemoDatabase, navigat
                 {isRtl ? 'حفظ ونشر الإعدادات' : 'Save & Publish Settings'}
               </button>
             </form>
-          )}
-
-          {/* 9. PRODUCTION ARCHITECTURE, SUPABASE POSTGRESQL & SCHEMA.ORG BLUEPRINT */}
-          {adminTab === 'schema' && (
-            <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-              <div className="flex items-center gap-2 text-[#123B50]">
-                <Code2 className="w-5 h-5 text-[#087F8C]" />
-                <h2 className="text-lg font-bold">
-                  {isRtl ? 'مخطط قاعدة بيانات Supabase و RLS و Schema.org' : 'Production Supabase PostgreSQL Schema, RLS & Schema.org'}
-                </h2>
-              </div>
-              <pre dir="ltr" className="p-4 rounded-2xl bg-[#123B50] text-emerald-300 text-xs overflow-x-auto leading-relaxed">
-{`-- Nabd Taiba Medical Clinic (Madinah, KSA) — PostgreSQL + RLS Schema
-CREATE TABLE clinic_settings (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  clinic_name_en TEXT NOT NULL DEFAULT 'Nabd Taiba Medical Clinic',
-  clinic_name_ar TEXT NOT NULL DEFAULT 'عيادة نبض طيبة الطبية',
-  address_en TEXT NOT NULL DEFAULT 'Prince Abdulmajeed Road, Al Mughaysilah, Madinah, Saudi Arabia',
-  address_ar TEXT NOT NULL DEFAULT 'طريق الأمير عبدالمجيد، المغيسلة، المدينة المنورة، المملكة العربية السعودية',
-  phone TEXT, whatsapp TEXT, email TEXT, working_hours_en TEXT, working_hours_ar TEXT,
-  updated_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE appointments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  booking_ref TEXT UNIQUE NOT NULL,
-  service_id UUID REFERENCES medical_services(id),
-  doctor_id UUID REFERENCES doctors(id),
-  appointment_date DATE NOT NULL,
-  time_slot TEXT NOT NULL,
-  patient_name TEXT NOT NULL,
-  mobile_sa TEXT NOT NULL,
-  preferred_lang TEXT CHECK (preferred_lang IN ('en', 'ar')),
-  pdpl_consent BOOLEAN NOT NULL DEFAULT TRUE,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled')),
-  created_at TIMESTAMPTZ DEFAULT now(),
-  UNIQUE (doctor_id, appointment_date, time_slot) -- Prevents double-booking at DB level
-);
-
--- Enable Row Level Security (PDPL Compliance)
-ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Public can insert appointment requests" ON appointments FOR INSERT WITH CHECK (pdpl_consent = true);
-CREATE POLICY "Only authenticated clinic staff can view/manage" ON appointments FOR SELECT USING (auth.role() = 'authenticated');`}
-              </pre>
-            </div>
           )}
         </div>
       </div>

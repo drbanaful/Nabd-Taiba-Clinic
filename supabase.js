@@ -106,7 +106,7 @@ const mapAppointment = (r) => ({
   reason: r.reason || '',
   status: r.status,
   createdAt: r.created_at,
-  isSample: false,
+  isSample: !!r.is_sample,
 });
 
 const mapMessage = (r) => ({
